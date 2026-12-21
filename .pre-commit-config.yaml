@@ -1,0 +1,17 @@
+# Run with prek (`prek install` once, outside claude-box).
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]  # two trailing spaces are a line break in Markdown
+      - id: end-of-file-fixer
+        exclude: (^|/)(CLAUDE|AGENTS)\.md$  # read-only in claude-box; this hook opens every file for writing
+      - id: mixed-line-ending
+        args: [--fix=lf]
+        exclude: ^gradlew\.bat$  # Windows batch file of the Gradle wrapper keeps CRLF
+      - id: check-merge-conflict
+      - id: check-case-conflict
+      - id: check-added-large-files
+      - id: check-yaml
+      - id: detect-private-key

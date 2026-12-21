@@ -4,6 +4,12 @@ version: "${version}"
 description: "Minecraft Protobuf Queries (MCPQ): Direct communication with and control of server"
 api-version: "1.21"
 author: Felix Wallner
-#commands:
-#  testcmd:
-#    description: Some command
+commands:
+  mcpq:
+    description: "Show or switch the MCPQ debug output (start value: debug in config.yml)"
+    usage: "/mcpq debug [true|false]"
+    permission: mcpq.debug
+permissions:
+  mcpq.debug:
+    description: "Use /mcpq debug"
+    default: op

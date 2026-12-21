@@ -7,7 +7,9 @@ import org.bukkit.event.Listener
 import org.bukkit.plugin.java.JavaPlugin
 import com.github.mcpq.main.util.DebugServerInterceptor
 import com.github.mcpq.main.util.ExceptionInterceptor
+import com.github.mcpq.main.util.MCPQCommand
 import java.net.InetSocketAddress
+import java.util.concurrent.TimeUnit
 import java.util.logging.Logger
 
 
@@ -59,8 +61,10 @@ class MCPQPlugin : JavaPlugin(), Listener {
             .forAddress(address)
             .addService(service)
 
-        if (debug_mode_enabled) serverBuilder.intercept(DebugServerInterceptor(this))
+        // always attached: it only logs while debug output is on (switchable with /mcpq debug)
+        serverBuilder.intercept(DebugServerInterceptor(this))
         serverBuilder.intercept(ExceptionInterceptor(this))
+        getCommand("mcpq")?.setExecutor(MCPQCommand(this))
         server = serverBuilder.build()
         server!!.start()
         info { "Plugin ready: gRPC server waiting on $host:$port" }
@@ -69,7 +73,14 @@ class MCPQPlugin : JavaPlugin(), Listener {
     override fun onDisable() {
         super.onDisable()
         info { "Plugin is shutting down..." }
-        server?.shutdown()
+        server?.let {
+            it.shutdown()
+            // event streams may still be open: give them a moment, then cancel them
+            if (!it.awaitTermination(2, TimeUnit.SECONDS)) {
+                it.shutdownNow()
+                it.awaitTermination(2, TimeUnit.SECONDS)
+            }
+        }
         server = null
         info { "Plugin stopped" }
     }

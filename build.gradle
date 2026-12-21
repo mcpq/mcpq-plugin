@@ -19,7 +19,7 @@ def versions = [
 ext {
     projectName = "mcpq"
     majorVersion = "2"
-    minorVersion = "3"
+    minorVersion = "4"
 }
 
 version "${majorVersion}.${minorVersion}"
@@ -43,7 +43,7 @@ dependencies {
     compileOnly "io.papermc.paper:paper-api:${versions.mc}-R0.1-SNAPSHOT"
     // fix compile java alla https://github.com/grpc/grpc-java/issues/4725
     compileOnly "javax.annotation:javax.annotation-api:${versions.annotations}" // Needed for gRPC Java
-    
+
     implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:${versions.coroutines}"
     implementation "com.google.protobuf:protobuf-java:${versions.protobuf}"
     implementation "com.google.protobuf:protobuf-kotlin:${versions.protobuf}"
@@ -88,6 +88,8 @@ tasks.jar.configure {
 }
 
 processResources {
+    // re-run when the version changes (otherwise plugin.yml keeps the old version)
+    inputs.property("version", version)
     filesMatching('**/plugin.yml') {
         expand(version: version)
     }
@@ -96,11 +98,11 @@ processResources {
 shadowJar {
     archiveClassifier.set("")
     outputs.upToDateWhen { false }
-    
+
     relocate "com.google.protobuf", "shadow.com.google.protobuf"
     relocate "io.grpc", "shadow.io.grpc"
     relocate "kotlinx.coroutines", "shadow.kotlinx.coroutines"
-    
+
     mergeServiceFiles()
 }
 

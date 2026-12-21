@@ -26,7 +26,12 @@ class ExceptionInterceptor(val plugin: MCPQPlugin) : ServerInterceptor {
             if (status.isOk) {
                 return super.close(status, trailers)
             }
-            plugin.error { status.cause.toString() }
+            if (status.code == Status.Code.CANCELLED) {
+                // the client closed the call (e.g. a script with event streams ended): normal
+                plugin.debug { status.cause.toString() }
+            } else {
+                plugin.error { status.cause.toString() }
+            }
             super.close(status, trailers)
         }
     }

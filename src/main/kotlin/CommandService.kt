@@ -6,6 +6,8 @@ import net.kyori.adventure.text.Component
 import org.bukkit.Bukkit
 import org.bukkit.Location
 import org.bukkit.Material
+import org.bukkit.NamespacedKey
+import org.bukkit.Registry
 import org.bukkit.entity.EntityType
 import org.bukkit.event.HandlerList
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
@@ -15,12 +17,19 @@ import java.time.Instant
 import java.util.*
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
 
 
 inline fun Boolean.then(block: () -> Unit) {
     if (this) {
         block()
     }
+}
+
+/** Entity type by key ("creeper", "minecraft:creeper", "mod:thing") or legacy Bukkit name. */
+fun entityTypeOf(name: String): EntityType? {
+    val key = NamespacedKey.fromString(name.lowercase())
+    return key?.let { Registry.ENTITY_TYPE.get(it) } ?: EntityType.fromName(name)
 }
 
 fun component_text(c: Component?): String {
@@ -146,7 +155,7 @@ class CommandService(val plugin: MCPQPlugin) : MinecraftGrpcKt.MinecraftCoroutin
 
     override suspend fun postToChat(request: ChatPostRequest): Status {
         if (request.hasPlayer()) {
-            val player = Bukkit.getPlayer(request.player.name)
+            val player = Bukkit.getPlayerExact(request.player.name)
                 ?: return Status.newBuilder().setCode(StatusCode.PLAYER_NOT_FOUND).setExtra(request.player.name).build()
             player.sendMessage(request.message)
             return OK
@@ -210,7 +219,7 @@ class CommandService(val plugin: MCPQPlugin) : MinecraftGrpcKt.MinecraftCoroutin
         return HeightResponse.newBuilder()
             .setStatus(OK)
             .setBlock(Block.newBuilder()
-                .setInfo(BlockInfo.newBuilder().setBlockType(block.type.name.lowercase()).build())
+                .setInfo(BlockInfo.newBuilder().setBlockType(block.type.key.toString()).build())
                 .setWorld(World.newBuilder().setName(world.name).build())
                 .setPos(Vec3.newBuilder().setX(block.x).setY(block.y).setZ(block.z).build()))
             .build()
@@ -324,7 +333,7 @@ class CommandService(val plugin: MCPQPlugin) : MinecraftGrpcKt.MinecraftCoroutin
             } catch (e: IllegalArgumentException) {
                 return Status.newBuilder()
                     .setCode(StatusCode.INVALID_ARGUMENT)
-                    .setExtra("Block.info.blockData")
+                    .setExtra("Blocks.info.blockData")
                     .build()
             }
             mcrun {
@@ -397,7 +406,7 @@ class CommandService(val plugin: MCPQPlugin) : MinecraftGrpcKt.MinecraftCoroutin
             } catch (e: IllegalArgumentException) {
                 return Status.newBuilder()
                     .setCode(StatusCode.INVALID_ARGUMENT)
-                    .setExtra("Block.info.blockData")
+                    .setExtra("Blocks.info.blockData")
                     .build()
             }
             mcrun {
@@ -467,7 +476,7 @@ class CommandService(val plugin: MCPQPlugin) : MinecraftGrpcKt.MinecraftCoroutin
         // else we search for (only) specific players
         val players: MutableList<org.bukkit.entity.Player> = mutableListOf()
         request.namesList.forEach {
-            players.add(Bukkit.getPlayer(it)
+            players.add(Bukkit.getPlayerExact(it)
                 ?: return PlayerResponse.newBuilder()
                     .setStatus(Status.newBuilder()
                         .setCode(StatusCode.PLAYER_NOT_FOUND)
@@ -488,7 +497,7 @@ class CommandService(val plugin: MCPQPlugin) : MinecraftGrpcKt.MinecraftCoroutin
     }
 
     override suspend fun setPlayer(request: Player): Status {
-        val player = Bukkit.getPlayer(request.name)
+        val player = Bukkit.getPlayerExact(request.name)
             ?: return Status.newBuilder()
                 .setCode(StatusCode.PLAYER_NOT_FOUND)
                 .setExtra(request.name)
@@ -548,7 +557,7 @@ class CommandService(val plugin: MCPQPlugin) : MinecraftGrpcKt.MinecraftCoroutin
                 .setCode(StatusCode.WORLD_NOT_FOUND)
                 .setExtra(if (request.location.hasWorld()) request.location.world.name else "Bukkit.getWorlds().first()")
                 .build()).build()
-        val type = EntityType.fromName(request.type)
+        val type = entityTypeOf(request.type)
             ?: return SpawnedEntityResponse.newBuilder().setStatus(Status.newBuilder()
                 .setCode(StatusCode.ENTITY_TYPE_NOT_FOUND)
                 .setExtra(request.type)
@@ -699,7 +708,7 @@ class CommandService(val plugin: MCPQPlugin) : MinecraftGrpcKt.MinecraftCoroutin
                 entities = entities.filter { entity -> entity.type.isSpawnable }
             }
             if (part.type.isNotEmpty()) {
-                val type = EntityType.fromName(part.type)
+                val type = entityTypeOf(part.type)
                     ?: return EntityResponse.newBuilder().setStatus(Status.newBuilder()
                         .setCode(StatusCode.ENTITY_TYPE_NOT_FOUND)
                         .setExtra(part.type)
@@ -744,12 +753,19 @@ class CommandService(val plugin: MCPQPlugin) : MinecraftGrpcKt.MinecraftCoroutin
             val listener = EventListener.createFrom(request, plugin)
             if (listener == null) {
                 plugin.error { "getEventStream(${eventType})[${creationTime}]: Event type not supported" }
+                emit(Event.newBuilder()
+                    .setType(request.eventType)
+                    .setError(Status.newBuilder()
+                        .setCode(StatusCode.NOT_IMPLEMENTED)
+                        .setExtra("EventStreamRequest.eventType ${eventType}")
+                        .build())
+                    .build())
             } else {
                 try {
                     plugin.debug { "getEventStream(${eventType})[${creationTime}]: Started..." }
                     Bukkit.getPluginManager().registerEvents(listener, plugin)
-                    while (true) {
-                        val event = listener.outQueue.take()
+                    while (currentCoroutineContext().isActive) {
+                        val event = listener.outQueue.poll(1, TimeUnit.SECONDS) ?: continue
                         emit(event)
                     }
                 } catch (e: CancellationException) {
