@@ -153,7 +153,7 @@ open class EventListener : Listener {
                             } else {
                                 projBuilder.entity = MinecraftOuterClass.Entity.newBuilder()
                                     .setId(targetEntity.uniqueId.toString())
-                                    .setType(targetEntity.name.lowercase())
+                                    .setType(targetEntity.type.name.lowercase())
                                     .build()
                             }
                         } else if (targetBlock != null) {

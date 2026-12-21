@@ -10,29 +10,14 @@ class DebugServerInterceptor(val plugin: MCPQPlugin) : ServerInterceptor {
     ) : ForwardingServerCall.SimpleForwardingServerCall<ReqT, RespT>(delegate) {
 
         override fun close(status: Status?, trailers: io.grpc.Metadata?) {
-            val newStatus = if (!status?.isOk!!) {
-                val cause = status.cause
-
+            // only log: the debug switch must not change what clients receive
+            if (!status?.isOk!!) {
                 plugin.debug { "closing with status: ${status.code}" }
                 plugin.debug { "closing with cause: ${status.cause}" }
-
-                if (status.code == Status.Code.UNKNOWN) {
-                    val newStatus = when (cause) {
-                        is IllegalArgumentException -> Status.INVALID_ARGUMENT
-                        is IllegalStateException -> Status.FAILED_PRECONDITION
-//                        is NotFoundException -> Status.NOT_FOUND
-//                        is ConflictException -> Status.ALREADY_EXISTS
-//                        is UnauthenticationException -> Status.UNAUTHENTICATED
-//                        is UnauthorizationException -> Status.PERMISSION_DENIED
-                        else -> Status.UNKNOWN
-                    }
-                    newStatus.withDescription(cause?.message).withCause(cause)
-                } else
-                    status
             } else {
                 plugin.debug_warn { "closing" }
-                status
             }
+            val newStatus = status
 
             super.close(newStatus, trailers)
         }

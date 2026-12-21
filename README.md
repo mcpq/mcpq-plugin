@@ -1,6 +1,6 @@
 # Minecraft Protobuf Queries (MCPQ) Server Plugin
 
-This Minecraft Java server plugin is designed to allow other *client libraries* to control the server it is running on. 
+This Minecraft Java server plugin is designed to allow other *client libraries* to control the server it is running on.
 These client libraries can be written in other programming languages thus allowing for interoperability between the Java plugin ecosystem and other languages.
 The plugin is design to be run on [Paper](https://papermc.io/) Minecraft servers (alternatively [Spigot](https://www.spigotmc.org/) servers).
 
@@ -31,7 +31,8 @@ This plugin uses [Protocol Buffers](https://github.com/mcpq/mcpq-proto) and the 
 |                2 | 0              |   🟢Spigot    | ✅<sup>1</sup> | ✅<sup>1</sup> |       1.20.1+        | [mcpq-2.0.jar](https://github.com/mcpq/mcpq-plugin/releases/tag/v2.0) |
 |                2 | 1              | ⚪️Deprecated |       ✅       |       ❌        |       1.20.1+        | [mcpq-2.1.jar](https://github.com/mcpq/mcpq-plugin/releases/tag/v2.1) |
 |                2 | 2              |    🟡️Old    |          ✅    |       ❌       |       1.20.1+        | [mcpq-2.2.jar](https://github.com/mcpq/mcpq-plugin/releases/tag/v2.2) |
-|                2 | 3              |    🟢Paper    |          ✅    |       ❌       |       1.21.1+        | [mcpq-2.3.jar](https://github.com/mcpq/mcpq-plugin/releases/tag/v2.3) |
+|                2 | 3              |    🟡️Old    |          ✅    |       ❌       |       1.21.1+        | [mcpq-2.3.jar](https://github.com/mcpq/mcpq-plugin/releases/tag/v2.3) |
+|                2 | 4              |    🟢Paper    |          ✅    |       ❌       |       1.21.1+        | [mcpq-2.4.jar](https://github.com/mcpq/mcpq-plugin/releases/tag/v2.4) |
 
 > Version Notes: <br>
 > <sup>1</sup>: Limited output for blocking commands
@@ -91,6 +92,9 @@ The plugin comes with a config file that will be generated/read from `plugins/mc
 * host: localhost - hostname or ip address from which connections to the plugin are accepted. The default `localhost` does only allow connections from the same device the server is running on, while `0.0.0.0` would allow connections from anywhere.
 * port: 1789 - the port on which a MCPQ client can connect to the plugin
 * debug: false - whether to print additional debug information especially for gRPC
+
+The debug output can also be switched while the server is running with `/mcpq debug true` or `/mcpq debug false` (`/mcpq debug` shows the current state; permission `mcpq.debug`, operators only by default).
+After a restart, the value from `config.yml` applies again.
 
 ## Build Instructions
 
